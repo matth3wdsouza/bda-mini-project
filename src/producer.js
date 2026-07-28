@@ -35,16 +35,21 @@ function randomBetween(min, max) {
 
 function generateReadings(injectAnomaly) {
   const readings = {};
-  let anomalyInjected = false;
+  const metricKeys = Object.keys(METRICS);
+
+  // Pick one random metric to inject the anomaly into.
+  // Previously this always defaulted to the first metric (temperature)
+  // because of an !anomalyInjected flag that short-circuited after one hit.
+  const anomalyTarget = injectAnomaly
+    ? metricKeys[Math.floor(Math.random() * metricKeys.length)]
+    : null;
 
   for (const [metric, meta] of Object.entries(METRICS)) {
-    if (injectAnomaly && !anomalyInjected) {
-      // Push value beyond anomaly boundary
+    if (metric === anomalyTarget) {
       const goHigh = Math.random() > 0.5;
       readings[metric] = goHigh
         ? randomBetween(meta.anomalyMax + 0.5, meta.anomalyMax + 15)
         : randomBetween(meta.anomalyMin - 15,  meta.anomalyMin - 0.5);
-      anomalyInjected = true;
     } else {
       readings[metric] = randomBetween(meta.normalMin, meta.normalMax);
     }
