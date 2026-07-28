@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BDA — IoT Stream Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+</head>
+<body>
+
+  <!-- ================================================================
+       TOP BAR — always visible, both views
+       Shows: connection status | fleet metric averages | counters | view toggle
+  ================================================================ -->
+  <header class="topbar" id="topbar">
+
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-mark">◈</span>
+        <div class="brand-text">
+          <span class="brand-name">STREAM MONITOR</span>
+          <span class="brand-sub">Apache Kafka · IoT Analytics</span>
+        </div>
+      </div>
+
+      <!-- Connection status pill -->
+      <div class="conn-pill" id="conn-pill">
+        <span class="conn-dot" id="conn-dot"></span>
+        <span id="conn-label">CONNECTING</span>
+      </div>
+    </div>
+
+    <!-- Fleet-wide metric averages — populated from /api/config -->
+    <div class="topbar-metrics" id="topbar-metrics"></div>
+
+    <div class="topbar-right">
+      <!-- Live counters -->
+      <div class="counters">
+        <div class="counter">
+          <span class="counter-val mono" id="hdr-messages">0</span>
+          <span class="counter-label">MESSAGES</span>
+        </div>
+        <div class="counter">
+          <span class="counter-val mono" id="hdr-sensors">0</span>
+          <span class="counter-label">SENSORS</span>
+        </div>
+        <div class="counter">
+          <span class="counter-val mono alert-count" id="hdr-alerts">0</span>
+          <span class="counter-label">ALERTS</span>
+        </div>
+        <div class="counter">
+          <span class="counter-val mono" id="hdr-rate">0/s</span>
+          <span class="counter-label">THROUGHPUT</span>
+        </div>
+      </div>
+
+      <!-- View toggle -->
+      <div class="view-toggle" id="view-toggle">
+        <button class="toggle-btn active" id="btn-overview" onclick="App.setView('overview')">Overview</button>
+        <button class="toggle-btn" id="btn-analytics" onclick="App.setView('analytics')">Analytics</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================================================================
+       OVERVIEW VIEW
+       Answers: "Is everything okay right now?"
+       - Alert banner (when anomalies are active)
+       - 6 sensor cards (status colour + current readings)
+  ================================================================ -->
+  <main class="view" id="view-overview">
+
+    <!-- Alert banner — hidden when no active anomalies -->
+    <div class="alert-banner hidden" id="alert-banner">
+      <span class="alert-banner-icon">⚠</span>
+      <span id="alert-banner-text">Anomaly detected</span>
+    </div>
+
+    <!-- Sensor cards grid -->
+    <div class="sensor-grid" id="sensor-grid">
+      <!-- Populated by overview.js from /api/config -->
+    </div>
+
+  </main>
+
+  <!-- ================================================================
+       ANALYTICS VIEW
+       Answers: "What is happening and why?"
+       - Sensor selector + time window + pause/clear controls
+       - Live chart per metric (single sensor focus)
+       - Rolling stats panel
+       - Alert feed + raw event stream
+  ================================================================ -->
+  <main class="view hidden" id="view-analytics">
+
+    <!-- Toolbar: sensor selector | time window | controls -->
+    <div class="analytics-toolbar">
+
+      <div class="toolbar-section">
+        <label class="toolbar-label">SENSOR</label>
+        <div class="sensor-selector" id="sensor-selector">
+          <!-- Populated by analytics.js -->
+        </div>
+      </div>
+
+      <div class="toolbar-section">
+        <label class="toolbar-label">TIME WINDOW</label>
+        <div class="time-selector">
+          <button class="time-btn active" data-seconds="30"  onclick="Charts.setWindow(30)">30s</button>
+          <button class="time-btn"        data-seconds="60"  onclick="Charts.setWindow(60)">1m</button>
+          <button class="time-btn"        data-seconds="300" onclick="Charts.setWindow(300)">5m</button>
+          <input  class="time-custom mono" id="time-custom" type="number" min="5" max="3600"
+                  placeholder="custom" title="Custom window in seconds"
+                  onchange="Charts.setWindow(parseInt(this.value))" />
+          <span class="toolbar-label" style="margin-left:2px">s</span>
+        </div>
+      </div>
+
+      <div class="toolbar-section toolbar-actions">
+        <button class="action-btn" id="btn-pause" onclick="App.togglePause()">⏸ Pause</button>
+        <button class="action-btn" id="btn-clear" onclick="App.clearAlerts()">✕ Clear alerts</button>
+      </div>
+
+    </div>
+
+    <!-- Main analytics body: charts left, panels right -->
+    <div class="analytics-body">
+
+      <!-- Charts column: one chart per metric -->
+      <div class="charts-col" id="charts-col">
+        <!-- Populated by charts.js -->
+      </div>
+
+      <!-- Right column: rolling stats + alert feed + event stream -->
+      <div class="analytics-right">
+
+        <!-- Rolling stats panel -->
+        <div class="panel" id="stats-panel">
+          <div class="panel-header panel-header-toggle" onclick="App.openPanelModal('stats')">
+            <span class="panel-title">ROLLING STATS</span>
+            <span class="panel-sub" id="stats-sensor-label">—</span>
+            <span class="chart-popout-hint" style="margin-left:auto">⤢ expand</span>
+          </div>
+          <div class="stats-grid" id="stats-grid">
+            <!-- Populated by analytics.js -->
+          </div>
+        </div>
+
+        <!-- Anomaly alert feed -->
+        <div class="panel" id="alerts-panel">
+          <div class="panel-header panel-header-toggle" onclick="App.openPanelModal('alerts')">
+            <span class="panel-title">ANOMALY ALERTS</span>
+            <span class="alert-badge" id="alert-badge">0</span>
+            <span class="chart-popout-hint" style="margin-left:auto">⤢ expand</span>
+          </div>
+          <div class="alert-feed" id="alert-feed">
+            <div class="empty-state" id="alerts-empty">No anomalies detected.</div>
+          </div>
+        </div>
+
+        <!-- Raw event stream — collapsible, also expandable -->
+        <div class="panel" id="events-panel">
+          <div class="panel-header panel-header-toggle" onclick="App.openPanelModal('events')">
+            <span class="panel-title">LIVE EVENT STREAM</span>
+            <span class="panel-sub">KAFKA · iot-sensors</span>
+            <span class="chart-popout-hint" style="margin-left:auto">⤢ expand</span>
+          </div>
+          <div class="events-wrap collapsed" id="events-wrap">
+            <div class="events-scroll">
+              <table class="events-table">
+                <thead>
+                  <tr>
+                    <th>TIME</th>
+                    <th>SENSOR</th>
+                    <th>ZONE</th>
+                    <th>TEMP</th>
+                    <th>HUMIDITY</th>
+                    <th>PRESSURE</th>
+                    <th>CO₂</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody id="events-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.analytics-right -->
+    </div><!-- /.analytics-body -->
+
+  </main><!-- /#view-analytics -->
+
+  <!-- ================================================================
+       CHART MODAL — fullscreen popout on chart click
+  ================================================================ -->
+  <div class="modal-overlay hidden" id="chart-modal" onclick="App.closeModal(event)">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title" id="modal-title">—</span>
+        <button class="modal-close" onclick="App.closeModal()">✕</button>
+      </div>
+      <div class="modal-chart-wrap" id="modal-chart-wrap">
+        <canvas id="modal-chart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       SCRIPTS — load order matters: config → modules → main
+  ================================================================ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <script src="/js/topbar.js"   type="module"></script>
+  <script src="/js/overview.js" type="module"></script>
+  <script src="/js/charts.js"   type="module"></script>
+  <script src="/js/analytics.js" type="module"></script>
+  <script src="/js/main.js"     type="module"></script>
+
+</body>
+</html>
